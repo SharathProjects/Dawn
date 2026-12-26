@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # to publish releases
 
 jobs:
   build:
@@ -59,6 +59,15 @@ jobs:
           name: Dawn-Launcher
           path: Dawn-Launcher.apk
           if-no-files-found: error
+
+      # One release per version: raise versionName and versionCode in app/build.gradle to publish the next.
+      - name: Publish a release for a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
+          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already published"; exit 0; fi
+          gh release create "$tag" Dawn-Launcher.apk --target "$GITHUB_SHA" --title "Dawn ${tag#v}" --generate-notes
 
       - name: Remove the signing key
         if: always()

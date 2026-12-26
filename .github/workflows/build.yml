@@ -1,0 +1,63 @@
+name: Build APK
+
+# Only for pushes to main and manual runs, so pull requests never get near the signing key.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Restore the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::The secret $name is missing or empty"; exit 1; fi
+          done
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > dawn.keystore; then
+            echo "::error::KEYSTORE_BASE64 is not complete base64 text"; exit 1
+          fi
+          if ! keytool -list -keystore dawn.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::The key does not open: check KEYSTORE_BASE64, KEYSTORE_PASSWORD and KEY_ALIAS"; exit 1
+          fi
+          printf 'storePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" > keystore.properties
+
+      - name: Test and build
+        run: gradle testReleaseUnitTest assembleRelease
+
+      - name: Check the signature
+        run: |
+          # Fingerprint of Dawn's certificate (public). A different key could not update an installed Dawn.
+          expected=3b52cca4a61d10ed4515f42643ddc2362ef714dd63fa08e44e2183ae927588a7
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$signer" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -q "$expected" certs.txt || { echo "::error::Signed with a different key"; exit 1; }
+          mv app/build/outputs/apk/release/app-release.apk Dawn-Launcher.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dawn-Launcher
+          path: Dawn-Launcher.apk
+          if-no-files-found: error
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f dawn.keystore keystore.properties

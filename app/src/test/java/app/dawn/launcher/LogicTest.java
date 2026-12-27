@@ -50,4 +50,25 @@ public class LogicTest {
         }
         assertTrue(seen.size() > 1500);
     }
+
+    @Test public void widgetPlacesSurviveSavingAndUpgrading() {
+        String now = "7:28:200:304:120:1,9:0:16:64:64:2";
+        assertEquals(now, Widgets.format(Widgets.parse(now, 304)));
+        assertEquals("7:28:200:304:120:1,9:28:332:304:60:1", Widgets.format(Widgets.parse("7:120,9:60", 304)));
+        assertTrue(Widgets.parse("", 304).isEmpty());
+    }
+
+    @Test public void clearLookHidesTheCardAndKeepsTheText() {
+        assertEquals(0, alpha(Widgets.clear(1, true), 1, 1), .02);    // white card
+        assertEquals(1, alpha(Widgets.clear(1, true), 0, 1), .02);    // black text on it
+        assertEquals(.5, alpha(Widgets.clear(1, true), 0, .5f), .02); // its soft edge
+        assertEquals(0, alpha(Widgets.clear(.2f, false), .2f, 1), .02); // dark card
+        assertEquals(1, alpha(Widgets.clear(.2f, false), 1, 1), .02);   // white text on it
+        assertEquals(0, alpha(Widgets.clear(.2f, false), 0, 0), .02);   // empty area
+        assertEquals(0, alpha(Widgets.clear(1, true), 0, 0), .02);
+    }
+
+    private static double alpha(float[] m, float grey, float a) {
+        return Math.max(0, Math.min(1, (m[15] + m[16] + m[17]) * grey + m[18] * a + m[19] / 255));
+    }
 }

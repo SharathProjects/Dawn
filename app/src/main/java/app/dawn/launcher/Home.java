@@ -64,7 +64,8 @@ public class Home extends Activity {
     private SharedPreferences prefs;
     private List<Apps.App> apps = Collections.emptyList();
     private View scrim;
-    private LinearLayout home, clockBox, slots;
+    private FrameLayout home;
+    private LinearLayout clockBox, slots;
     private TextClock clock;
     private TextView date, info;
     private LinearLayout drawer;
@@ -143,15 +144,20 @@ public class Home extends Activity {
 
     @Override protected void onPause() {
         unregisterReceiver(ticks);
+        widgets.done();
         super.onPause();
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        widgets.done();
         if (!onPick(i)) closeDrawer();
     }
 
-    @Override public void onBackPressed() { closeDrawer(); }
+    @Override public void onBackPressed() {
+        widgets.done();
+        closeDrawer();
+    }
 
     private boolean onPick(Intent i) {
         if (i.getBooleanExtra("widget", false)) {
@@ -226,7 +232,6 @@ public class Home extends Activity {
         root.addView(scrim, -1, -1);
 
         home = new Swipes(this);
-        home.setOrientation(LinearLayout.VERTICAL);
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         inner.setPadding(Ui.dp(this, 28), Ui.dp(this, 40), Ui.dp(this, 28), Ui.dp(this, 36));
@@ -253,9 +258,10 @@ public class Home extends Activity {
         slots = new LinearLayout(this);
         slots.setOrientation(LinearLayout.VERTICAL);
         inner.addView(clockBox, -1, -2);
-        inner.addView(widgets.view, new LinearLayout.LayoutParams(-1, 0, 1));
+        inner.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         inner.addView(slots, -1, -2);
         home.addView(inner, -1, -1);
+        home.addView(widgets.view, -1, -1);
         root.addView(home, -1, -1);
 
         drawer = new LinearLayout(this);
@@ -646,8 +652,8 @@ public class Home extends Activity {
         }
     }
 
-    /** Home layout that catches swipes even when they start on an app name. */
-    private final class Swipes extends LinearLayout {
+    /** Home layout that catches swipes even when they start on an app name or a widget. */
+    private final class Swipes extends FrameLayout {
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop() * 3;
         private float x, y;
         private boolean done;

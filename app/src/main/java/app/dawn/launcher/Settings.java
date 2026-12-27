@@ -86,7 +86,7 @@ public class Settings extends Activity {
             iconChoice("Icon shape", "iconshape", shape, new int[]{0, 1, 2, 3, 4, 5}, Icons.NAMES, v -> icon(size, v));
         }
         int count = Widgets.saved(prefs).size();
-        row("Add a widget", count == 0 ? "None yet" : count + " on home. Hold one to resize, move or remove it.",
+        row("Add a widget", count == 0 ? "None yet" : count + " on home. Hold one to move, resize or change its look.",
                 () -> startActivity(new Intent(this, Home.class).putExtra("widget", true)));
         choice("Alignment", "align", 0, new int[]{0, 1, 2}, "Left", "Centre", "Right");
         choice("Text size", "size", 26, new int[]{20, 23, 26, 30, 34}, "Extra small", "Small", "Medium", "Large", "Extra large");
